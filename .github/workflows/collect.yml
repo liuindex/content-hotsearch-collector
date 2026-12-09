@@ -2,8 +2,8 @@ name: collect
 
 on:
   schedule:
-    # 每小时整点（UTC）。GitHub 可能延迟数分钟，脚本会按实际间隔判断是否采集。
-    - cron: '0 * * * *'
+    # 每 30 分钟（UTC）。GitHub 可能延迟数分钟，脚本会按实际间隔判断是否采集。
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -36,7 +36,7 @@ jobs:
 
       - name: Collect
         env:
-          COLLECT_INTERVAL_MINUTES: ${{ vars.COLLECT_INTERVAL_MINUTES || '60' }}
+          COLLECT_INTERVAL_MINUTES: ${{ vars.COLLECT_INTERVAL_MINUTES || '30' }}
           RETENTION_DAYS: ${{ vars.RETENTION_DAYS || '30' }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force && '1' || '0' }}
         run: node collect.mjs
