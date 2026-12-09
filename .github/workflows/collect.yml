@@ -1,0 +1,64 @@
+name: collect
+
+on:
+  schedule:
+    # 每小时整点（UTC）。GitHub 可能延迟数分钟，脚本会按实际间隔判断是否采集。
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 忽略采集间隔，立即抓取一次
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: true
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Collect
+        env:
+          COLLECT_INTERVAL_MINUTES: ${{ vars.COLLECT_INTERVAL_MINUTES || '60' }}
+          RETENTION_DAYS: ${{ vars.RETENTION_DAYS || '30' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force && '1' || '0' }}
+        run: node collect.mjs
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history
+
+          if git diff --cached --quiet; then
+            echo "没有新快照，跳过提交"
+            exit 0
+          fi
+
+          git commit -m "data: $(date -u '+%Y-%m-%d %H:%M UTC')"
+
+          for attempt in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push && exit 0
+            echo "第 ${attempt} 次推送失败，3 秒后重试"
+            sleep 3
+          done
+
+          echo "推送失败"
+          exit 1

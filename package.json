@@ -1,0 +1,13 @@
+{
+  "name": "content-hotsearch-collector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "每小时采集微博、百度、抖音热榜快照并提交到仓库",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "collect": "node collect.mjs"
+  }
+}
