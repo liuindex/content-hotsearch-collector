@@ -2,8 +2,9 @@ name: collect
 
 on:
   schedule:
-    # 每 30 分钟（UTC）。GitHub 可能延迟数分钟，脚本会按实际间隔判断是否采集。
-    - cron: '*/30 * * * *'
+    # GitHub schedule 仅作兜底，避开整点拥堵：每小时 :20、:50（UTC）。
+    # 主要触发由外部定时器在 :05、:35 调用 workflow_dispatch。
+    - cron: '20,50 * * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -16,7 +17,7 @@ permissions:
 
 concurrency:
   group: collect
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   collect:

@@ -40,11 +40,13 @@
 
 ## 采集频率
 
-默认每 30 分钟一次，由 `.github/workflows/collect.yml` 的 cron 控制：
+默认每 30 分钟一次。推荐由外部定时器在每小时 `:05`、`:35` 调用 `workflow_dispatch`；GitHub 自带的 schedule 只在 `:20`、`:50` 作为兜底：
 
 ```yaml
-- cron: '*/30 * * * *'
+- cron: '20,50 * * * *'
 ```
+
+两个触发器共用同一个并发组，后到的任务会排队而不是取消；采集脚本有 3 分钟宽限，发现近期已有快照会直接跳过，不会重复写入。
 
 采集间隔可以通过仓库变量调整，不需要改代码：
 
@@ -63,14 +65,30 @@
 
 按 30 分钟运行，私有仓库每月约 1440 次任务；按每次 30–60 秒估算约 720–1440 分钟，通常仍在 2000 分钟免费额度内。
 
+### 外部定时器（推荐）
+
+GitHub 的 schedule 不保证准点，可能延迟或跳过。建议用 cron-job.org 等外部定时器在每小时 `:05`、`:35` 调用一次：
+
+- URL：`https://api.github.com/repos/liuindex/content-hotsearch-collector/actions/workflows/collect.yml/dispatches`
+- 方法：`POST`
+- Header：
+  - `Accept: application/vnd.github+json`
+  - `Authorization: Bearer <fine-grained PAT>`
+  - `X-GitHub-Api-Version: 2022-11-28`
+  - `Content-Type: application/json`
+- Body：`{"ref":"main","inputs":{"force":"false"}}`
+
+PAT 只需要本仓库的 `Actions: Read and write` 权限。成功返回 `204`。`force` 设为 `false` 会尊重采集间隔，两个触发器重叠时后到的会跳过。
+
 ## 失败与并发
 
 - 每次定时任务是独立运行，某一次失败**不会阻塞**后续任务。
 - 微博热搜是必需数据源，失败会重试 3 次；仍失败则本次任务标记为失败。
 - 百度、抖音是可选数据源，失败只记录警告，不影响微博快照落盘。
 - 单次任务最长 5 分钟，超时会自动结束。
-- 同一时间只保留一个采集任务：新任务会取消正在运行的旧任务，避免排队堆积。
-- GitHub 的定时任务可能延迟数分钟，甚至在高负载时跳过；脚本会按实际时间判断是否需要采集。
+- 同一时间只保留一个采集任务：后到的任务会排队，等当前任务结束后再运行；如果已有近期快照，会直接跳过。
+- GitHub 的定时任务可能延迟数分钟，甚至在高负载时跳过；外部定时器是主要触发方式，GitHub schedule 只作兜底。
+- 外部定时器调用失败不会影响 GitHub schedule 兜底，反之亦然。
 
 ## 手动触发
 

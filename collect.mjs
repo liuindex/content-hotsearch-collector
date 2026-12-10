@@ -317,7 +317,8 @@ async function main() {
     const last = await readLastSnapshotAt();
     if (last) {
       const elapsedMs = Date.now() - last.getTime();
-      const thresholdMs = intervalMinutes * 60_000 - 60_000;
+      // 留 3 分钟宽限，避免外部触发或队列延迟让 30 分钟档被误判为未到间隔。
+      const thresholdMs = intervalMinutes * 60_000 - 3 * 60_000;
 
       if (elapsedMs < thresholdMs) {
         log('未到采集间隔，跳过', {
